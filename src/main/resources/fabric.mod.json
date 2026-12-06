@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "chestfinder",
+  "version": "${version}",
+  "name": "Chest Finder",
+  "description": "Client-side chest search. Remembers what is inside the chests you open and lets you search them from a menu.",
+  "authors": ["Chest Finder Contributors"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.chestfinder.ChestFinderClient"],
+    "modmenu": ["com.chestfinder.ModMenuIntegration"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": { "modmenu": "*" }
+}
