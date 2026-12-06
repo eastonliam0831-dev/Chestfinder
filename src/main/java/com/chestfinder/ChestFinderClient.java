@@ -33,8 +33,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 public class ChestFinderClient implements ClientModInitializer {
     private static KeyMapping openKey;
@@ -57,10 +56,17 @@ public class ChestFinderClient implements ClientModInitializer {
 
     // ---- take request (clicked a result in TAKE mode) ----
     private static final class TakeRequest {
-        String itemId, name;
-        int want, phase, timer, before;
+        BlockPos pos;
+        double dist;
+        final Map<String, Integer> wants = new LinkedHashMap<>();   // itemId -> amount wanted
+        final Map<String, String> names = new HashMap<>();          // itemId -> display name
+        final Map<String, Integer> before = new HashMap<>();        // itemId -> count in chest before moving
+        int phase, timer;
     }
     private static TakeRequest take;
+    private static final ArrayDeque<TakeRequest> takeQueue = new ArrayDeque<>();
+    private static final Map<String, Integer> takeTotals = new LinkedHashMap<>(); // display name -> amount really taken
+    private static int takeSkipped;
 
     // ---- auto scan ----
     private static BlockPos scanTarget;
@@ -156,22 +162,66 @@ public class ChestFinderClient implements ClientModInitializer {
 
     /** Returns null if the take was started, otherwise the reason it could not be. */
     public static String requestTake(Minecraft mc, ChestStore.Hit h) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return "Not in a world";
-        if (!h.sameDim()) return "That chest is in another dimension";
-        if (take != null || scanTarget != null) return "Busy - try again in a moment";
-        ChestRecord c = h.chest();
-        double d = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(c.pos()));
-        double reach = reach(mc);
-        if (d > reach) return "Out of reach (" + (int) d + "m, your reach is " + (int) reach + "m - raise it in Mod Menu)";
+        return requestTakeMany(mc, List.of(h));
+    }
 
-        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(h.itemId()));
-        TakeRequest t = new TakeRequest();
-        t.itemId = h.itemId();
-        t.name = h.name();
-        t.want = Math.max(1, Math.min(h.count(), new ItemStack(item).getMaxStackSize()));
-        take = t;
-        openBlock(mc, c.pos());
+    /** Queues one trip per chest and takes every selected item out of it. Null = started, otherwise the problem. */
+    public static String requestTakeMany(Minecraft mc, List<ChestStore.Hit> hits) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return "Not in a world";
+        if (take != null || !takeQueue.isEmpty() || scanTarget != null) return "Busy - try again in a moment";
+        if (hits.isEmpty()) return "Nothing selected";
+
+        double reach = reach(mc);
+        Vec3 eye = mc.player.getEyePosition();
+        Map<String, TakeRequest> byChest = new LinkedHashMap<>();
+        int far = 0, otherDim = 0;
+        for (ChestStore.Hit h : hits) {
+            if (!h.sameDim()) { otherDim++; continue; }
+            ChestRecord c = h.chest();
+            double d = eye.distanceTo(Vec3.atCenterOf(c.pos()));
+            if (d > reach) { far++; continue; }
+            TakeRequest t = byChest.get(c.key());
+            if (t == null) {
+                t = new TakeRequest();
+                t.pos = c.pos();
+                t.dist = d;
+                byChest.put(c.key(), t);
+            }
+            Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(h.itemId()));
+            t.wants.put(h.itemId(), Math.max(1, Math.min(h.count(), new ItemStack(item).getMaxStackSize())));
+            t.names.put(h.itemId(), h.name());
+        }
+        if (byChest.isEmpty()) {
+            if (far > 0) return "Out of reach (your reach is " + (int) reach + "m - raise it in Mod Menu)";
+            return "That is in another dimension";
+        }
+
+        List<TakeRequest> sorted = new ArrayList<>(byChest.values());
+        sorted.sort(Comparator.comparingDouble(t -> t.dist));
+        takeQueue.addAll(sorted);
+        takeTotals.clear();
+        takeSkipped = far + otherDim;
         return null;
+    }
+
+    private static void finishTake(Minecraft mc) {
+        take = null;
+        if (!takeQueue.isEmpty()) return; // more chests to visit
+        if (takeTotals.isEmpty()) {
+            msg(mc, "Nothing was taken (inventory full, or the items were already gone)");
+        } else {
+            StringBuilder sb = new StringBuilder("Took ");
+            boolean first = true;
+            for (Map.Entry<String, Integer> e : takeTotals.entrySet()) {
+                if (!first) sb.append(", ");
+                sb.append(e.getValue()).append("x ").append(e.getKey());
+                first = false;
+            }
+            if (takeSkipped > 0) sb.append(" (").append(takeSkipped).append(" skipped)");
+            msg(mc, sb.toString());
+        }
+        takeTotals.clear();
+        takeSkipped = 0;
     }
 
     // ------------------------------------------------------------------ tick
@@ -231,39 +281,44 @@ public class ChestFinderClient implements ClientModInitializer {
             t.timer++;
             if (t.phase == 0) { t.phase = 1; t.timer = 0; return; }
 
-            if (t.phase == 1 && t.timer >= 4) { // contents have synced - shift-click matching stacks out
-                int before = 0;
-                for (Slot s : menu.slots) {
-                    if (s.container == mc.player.getInventory()) continue;
-                    ItemStack st = s.getItem();
-                    if (!st.isEmpty() && idOf(st).equals(t.itemId)) before += st.getCount();
+            if (t.phase == 1 && t.timer >= 4) { // contents have synced - shift-click every wanted item out
+                int movedTotal = 0;
+                for (Map.Entry<String, Integer> e : t.wants.entrySet()) {
+                    String id = e.getKey();
+                    int before = 0;
+                    for (Slot s : menu.slots) {
+                        if (s.container == mc.player.getInventory()) continue;
+                        ItemStack st = s.getItem();
+                        if (!st.isEmpty() && idOf(st).equals(id)) before += st.getCount();
+                    }
+                    t.before.put(id, before);
+                    int taken = 0;
+                    for (Slot s : menu.slots) {
+                        if (taken >= e.getValue()) break;
+                        if (s.container == mc.player.getInventory()) continue;
+                        ItemStack st = s.getItem();
+                        if (st.isEmpty() || !idOf(st).equals(id)) continue;
+                        int cnt = st.getCount();
+                        mc.gameMode.handleContainerInput(menu.containerId, s.index, 0, ContainerInput.QUICK_MOVE, mc.player);
+                        taken += cnt;
+                    }
+                    movedTotal += taken;
                 }
-                t.before = before;
-                int taken = 0;
-                for (Slot s : menu.slots) {
-                    if (taken >= t.want) break;
-                    if (s.container == mc.player.getInventory()) continue;
-                    ItemStack st = s.getItem();
-                    if (st.isEmpty() || !idOf(st).equals(t.itemId)) continue;
-                    int cnt = st.getCount();
-                    mc.gameMode.handleContainerInput(menu.containerId, s.index, 0, ContainerInput.QUICK_MOVE, mc.player);
-                    taken += cnt;
-                }
-                if (taken == 0) {
-                    msg(mc, t.name + " is no longer in that chest");
+                if (movedTotal == 0) {
                     sc.onClose();
-                    take = null;
+                    finishTake(mc);
                 } else {
                     t.phase = 2;
                     t.timer = 0;
                 }
-            } else if (t.phase == 2 && t.timer >= 6) { // let the server confirm, then report what really moved
-                int after = lastItems != null ? lastItems.getOrDefault(t.itemId, 0) : t.before;
-                int got = Math.max(0, t.before - after);
-                msg(mc, got > 0 ? "Took " + got + "x " + t.name + " out of the chest"
-                                : "Could not take " + t.name + " (inventory full?)");
+            } else if (t.phase == 2 && t.timer >= 6) { // let the server confirm, then count what really moved
+                for (Map.Entry<String, Integer> e : t.before.entrySet()) {
+                    int after = lastItems != null ? lastItems.getOrDefault(e.getKey(), 0) : e.getValue();
+                    int got = Math.max(0, e.getValue() - after);
+                    if (got > 0) takeTotals.merge(t.names.get(e.getKey()), got, Integer::sum);
+                }
                 sc.onClose();
-                take = null;
+                finishTake(mc);
             }
             return;
         }
@@ -284,8 +339,15 @@ public class ChestFinderClient implements ClientModInitializer {
 
         if (take != null) {
             if (take.phase > 0 || ++take.timer > 30) {
-                if (take.phase == 0) msg(mc, "Could not open that chest (blocked or out of reach)");
-                take = null;
+                if (take.phase == 0) takeSkipped++; // could not open it
+                finishTake(mc);
+            }
+            return;
+        }
+        if (!takeQueue.isEmpty()) {
+            if (sessPos == null) { // wait until the previous chest has been recorded
+                take = takeQueue.poll();
+                openBlock(mc, take.pos);
             }
             return;
         }
