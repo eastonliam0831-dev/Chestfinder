@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
@@ -46,10 +47,6 @@ public final class ChestStore {
         int i = s.indexOf("/ ");
         int j = s.lastIndexOf(']');
         return (i >= 0 && j > i) ? s.substring(i + 2, j).trim() : s;
-    }
-
-    public static boolean isContainerBlock(Block b) {
-        return b instanceof ChestBlock || b instanceof BarrelBlock || b instanceof ShulkerBoxBlock;
     }
 
     private static String worldKey(Minecraft mc) {
@@ -109,7 +106,7 @@ public final class ChestStore {
         boolean changed = records.values().removeIf(r -> {
             if (!r.dim.equals(dim)) return false;
             BlockPos p = r.pos();
-            return mc.level.hasChunkAt(p) && !isContainerBlock(mc.level.getBlockState(p).getBlock());
+            return mc.level.hasChunkAt(p) && !(mc.level.getBlockEntity(p) instanceof BaseContainerBlockEntity);
         });
         if (changed) save(mc);
     }

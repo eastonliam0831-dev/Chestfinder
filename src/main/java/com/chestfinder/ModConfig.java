@@ -11,6 +11,7 @@ public class ModConfig {
     public boolean recordChests = true;
     public boolean recordBarrels = true;
     public boolean recordShulkers = true;
+    public boolean recordOtherStorage = true; // hoppers, furnaces, dispensers, droppers, brewing stands, crafters...
     public boolean showOtherDimensions = true;
     public boolean giveOnClick = true;
 

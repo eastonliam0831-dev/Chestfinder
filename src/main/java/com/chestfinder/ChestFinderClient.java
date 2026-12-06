@@ -13,14 +13,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 
@@ -52,9 +52,14 @@ public class ChestFinderClient implements ClientModInitializer {
             Block b = st.getBlock();
             ModConfig c = ModConfig.get();
             String kind = null;
-            if (b instanceof ChestBlock && c.recordChests) kind = "chest";
-            else if (b instanceof BarrelBlock && c.recordBarrels) kind = "barrel";
-            else if (b instanceof ShulkerBoxBlock && c.recordShulkers) kind = "shulker";
+            if (level.getBlockEntity(pos) instanceof BaseContainerBlockEntity) {
+                boolean allowed;
+                if (b instanceof ChestBlock) allowed = c.recordChests;
+                else if (b instanceof BarrelBlock) allowed = c.recordBarrels;
+                else if (b instanceof ShulkerBoxBlock) allowed = c.recordShulkers;
+                else allowed = c.recordOtherStorage;
+                if (allowed) kind = BuiltInRegistries.BLOCK.getKey(b).getPath();
+            }
             if (kind != null) {
                 sessKind = kind;
                 sessDim = ChestStore.dimOf(level);
@@ -88,7 +93,7 @@ public class ChestFinderClient implements ClientModInitializer {
 
         if (mc.gui.screen() instanceof AbstractContainerScreen<?> s) {
             AbstractContainerMenu menu = s.getMenu();
-            if (menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu) {
+            if (!(menu instanceof InventoryMenu)) {
                 sessOpened = true;
                 lastItems = snapshot(mc, menu);
                 return;
