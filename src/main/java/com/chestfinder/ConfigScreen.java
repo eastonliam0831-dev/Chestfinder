@@ -51,6 +51,6 @@ public class ConfigScreen extends Screen {
     @Override
     public void onClose() {
         ModConfig.save();
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 }

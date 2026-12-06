@@ -23,7 +23,6 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -43,7 +42,7 @@ public class ChestFinderClient implements ClientModInitializer {
     public void onInitializeClient() {
         KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("chestfinder", "main"));
         openKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.chestfinder.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_I, cat));
+                new KeyMapping("key.chestfinder.open", InputConstants.KEY_I, cat));
 
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             Minecraft mc = Minecraft.getInstance();
@@ -82,12 +81,12 @@ public class ChestFinderClient implements ClientModInitializer {
         if (mc.player == null || mc.level == null) return;
 
         while (openKey.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new ChestSearchScreen());
+            if (mc.gui.screen() == null) mc.gui.setScreen(new ChestSearchScreen());
         }
 
         if (sessPos == null) return;
 
-        if (mc.screen instanceof AbstractContainerScreen<?> s) {
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> s) {
             AbstractContainerMenu menu = s.getMenu();
             if (menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu) {
                 sessOpened = true;

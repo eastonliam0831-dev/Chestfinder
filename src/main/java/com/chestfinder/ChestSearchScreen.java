@@ -95,9 +95,9 @@ public class ChestSearchScreen extends Screen {
         String coords = c.x + " " + c.y + " " + c.z;
         mc.keyboardHandler.setClipboard(coords);
         if (mc.player != null) {
-            mc.player.displayClientMessage(Component.literal("[Chest Finder] " + h.name() + " x" + h.count()
+            mc.player.sendOverlayMessage(Component.literal("[Chest Finder] " + h.name() + " x" + h.count()
                     + " in " + c.kind + (c.dbl ? " (double)" : "") + " at " + coords
-                    + " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] - coords copied"), false);
+                    + " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] - coords copied"));
         }
         onClose();
     }
