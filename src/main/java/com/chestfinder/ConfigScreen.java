@@ -12,7 +12,8 @@ import java.util.function.Supplier;
 public class ConfigScreen extends Screen {
     private static final String[] CLICK = {"Take from chest", "Give (creative / /give)", "Copy coords only"};
     private static final String[] SCAN = {"MANUAL (only chests I open)", "AUTO (nearby chests)"};
-    private static final String[] RADIUS = {"2 blocks", "3 blocks", "4 blocks"};
+    private static final int[] RADII = {2, 3, 4, 6, 8};
+    private static final String[] RADIUS = {"2 blocks", "3 blocks", "4 blocks", "6 blocks", "8 blocks"};
 
     private final Screen parent;
 
@@ -36,7 +37,17 @@ public class ConfigScreen extends Screen {
 
         cycle(x2, y, w, "Click", CLICK, () -> c.clickAction, v -> c.clickAction = v);
         cycle(x2, y + 24, w, "Scan", SCAN, () -> c.autoScan ? 1 : 0, v -> c.autoScan = v == 1);
-        cycle(x2, y + 48, w, "Scan radius", RADIUS, () -> Math.max(2, Math.min(4, c.scanRadius)) - 2, v -> c.scanRadius = v + 2);
+        cycle(x2, y + 48, w, "Scan radius", RADIUS, () -> {
+            for (int i = 0; i < RADII.length; i++) if (RADII[i] >= c.scanRadius) return i;
+            return RADII.length - 1;
+        }, v -> c.scanRadius = RADII[v]);
+
+        addRenderableWidget(Button.builder(Component.literal("Extend my reach to 64 (needs op)"),
+                b -> runCommand("attribute @s minecraft:block_interaction_range base set 64"))
+                .bounds(x2, y + 72, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Reset my reach (needs op)"),
+                b -> runCommand("attribute @s minecraft:block_interaction_range base reset"))
+                .bounds(x2, y + 96, w, 20).build());
 
         Button clear = Button.builder(Component.literal("Clear saved chests (this world)"), b -> {
             Minecraft mc = Minecraft.getInstance();
@@ -47,6 +58,11 @@ public class ConfigScreen extends Screen {
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
                 .bounds(x1, y + 156, w * 2 + 10, 20).build());
+    }
+
+    private static void runCommand(String cmd) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.connection.sendCommand(cmd);
     }
 
     private void toggle(int x, int y, int w, String label, Supplier<Boolean> get, Consumer<Boolean> set) {

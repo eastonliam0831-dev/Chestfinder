@@ -39,7 +39,11 @@ import java.util.Map;
 public class ChestFinderClient implements ClientModInitializer {
     private static KeyMapping openKey;
 
-    private static final double REACH = 4.5;
+    /** The reach the server will actually accept (block interaction range attribute, 4.5 by default). */
+    private static double reach(Minecraft mc) {
+        return Math.max(4.5, mc.player.blockInteractionRange());
+    }
+
     private static final long RESCAN_MS = 5 * 60 * 1000L;
     private static final long FAIL_MS = 2 * 60 * 1000L;
 
@@ -157,7 +161,8 @@ public class ChestFinderClient implements ClientModInitializer {
         if (take != null || scanTarget != null) return "Busy - try again in a moment";
         ChestRecord c = h.chest();
         double d = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(c.pos()));
-        if (d > REACH) return "Too far (" + (int) d + "m) - walk within 4 blocks";
+        double reach = reach(mc);
+        if (d > reach) return "Out of reach (" + (int) d + "m, your reach is " + (int) reach + "m - raise it in Mod Menu)";
 
         Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(h.itemId()));
         TakeRequest t = new TakeRequest();
@@ -312,7 +317,8 @@ public class ChestFinderClient implements ClientModInitializer {
     private static BlockPos findScanTarget(Minecraft mc) {
         Level level = mc.level;
         BlockPos center = mc.player.blockPosition();
-        int r = Math.max(1, Math.min(4, ModConfig.get().scanRadius));
+        double reach = reach(mc);
+        int r = Math.max(1, Math.min((int) Math.ceil(reach), Math.min(8, ModConfig.get().scanRadius)));
         Vec3 eye = mc.player.getEyePosition();
         String dim = ChestStore.dimOf(level);
         long now = System.currentTimeMillis();
@@ -324,7 +330,7 @@ public class ChestFinderClient implements ClientModInitializer {
             if (!(level.getBlockEntity(p) instanceof BaseContainerBlockEntity)) continue;
             if (!isAllowed(level.getBlockState(p).getBlock())) continue;
             double d = eye.distanceTo(Vec3.atCenterOf(p));
-            if (d > REACH || d >= bestD) continue;
+            if (d > reach || d >= bestD) continue;
             BlockPos canon = canonicalPos(level, p);
             String key = ChestStore.key(dim, canon.getX(), canon.getY(), canon.getZ());
             Long ts = scanned.get(key);
