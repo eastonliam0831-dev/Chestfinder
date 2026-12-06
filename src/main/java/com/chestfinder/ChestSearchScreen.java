@@ -118,7 +118,11 @@ public class ChestSearchScreen extends Screen {
             for (int i = 0; i < 36; i++) {
                 if (mc.player.getInventory().getItem(i).isEmpty()) {
                     int menuSlot = i < 9 ? 36 + i : i; // hotbar slots are 36-44 in the inventory menu
-                    mc.gameMode.handleCreativeModeItemAdd(new ItemStack(item, amount), menuSlot);
+                    ItemStack stack = new ItemStack(item, amount);
+                    // Set it locally first (like the vanilla creative screen) so it shows up right away,
+                    // then tell the server.
+                    mc.player.inventoryMenu.getSlot(menuSlot).setByPlayer(stack);
+                    mc.gameMode.handleCreativeModeItemAdd(stack, menuSlot);
                     return "Gave " + amount + "x " + h.name();
                 }
             }
