@@ -34,6 +34,7 @@ public class ConfigScreen extends Screen {
         toggle(x1, y + 48, w, "Record shulker boxes", () -> c.recordShulkers, v -> c.recordShulkers = v);
         toggle(x1, y + 72, w, "Other storage (hopper...)", () -> c.recordOtherStorage, v -> c.recordOtherStorage = v);
         toggle(x1, y + 96, w, "Show other dimensions", () -> c.showOtherDimensions, v -> c.showOtherDimensions = v);
+        toggle(x1, y + 120, w, "Take all (not 1 stack)", () -> c.takeAll, v -> c.takeAll = v);
 
         cycle(x2, y, w, "Click", CLICK, () -> c.clickAction, v -> c.clickAction = v);
         cycle(x2, y + 24, w, "Scan", SCAN, () -> c.autoScan ? 1 : 0, v -> c.autoScan = v == 1);
@@ -52,12 +53,12 @@ public class ConfigScreen extends Screen {
         Button clear = Button.builder(Component.literal("Clear saved chests (this world)"), b -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) ChestStore.clear(mc);
-        }).bounds(x1, y + 132, w * 2 + 10, 20).build();
+        }).bounds(x1, y + 156, w * 2 + 10, 20).build();
         clear.active = Minecraft.getInstance().level != null;
         addRenderableWidget(clear);
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(x1, y + 156, w * 2 + 10, 20).build());
+                .bounds(x1, y + 180, w * 2 + 10, 20).build());
     }
 
     private static void runCommand(String cmd) {

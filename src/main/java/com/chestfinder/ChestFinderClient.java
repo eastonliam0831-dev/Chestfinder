@@ -188,7 +188,10 @@ public class ChestFinderClient implements ClientModInitializer {
                 byChest.put(c.key(), t);
             }
             Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(h.itemId()));
-            t.wants.put(h.itemId(), Math.max(1, Math.min(h.count(), new ItemStack(item).getMaxStackSize())));
+            int want = ModConfig.get().takeAll
+                    ? Math.max(1, h.count())
+                    : Math.max(1, Math.min(h.count(), new ItemStack(item).getMaxStackSize()));
+            t.wants.put(h.itemId(), want);
             t.names.put(h.itemId(), h.name());
         }
         if (byChest.isEmpty()) {

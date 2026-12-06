@@ -17,6 +17,9 @@ public class ModConfig {
     /** What clicking a search result does: 0 = take it out of the chest, 1 = give (creative/command), 2 = copy coords only. */
     public int clickAction = 0;
 
+    /** true = take every item of the selected type from the chest; false = one stack per click. */
+    public boolean takeAll = true;
+
     /** true = automatically open and scan storage blocks near you; false = only ones you open yourself. */
     public boolean autoScan = true;
     public int scanRadius = 4; // 2-4 blocks
