@@ -26,15 +26,17 @@ public class ConfigScreen extends Screen {
         toggle(x, y + 48, w, "Record shulker boxes", () -> c.recordShulkers, v -> c.recordShulkers = v);
         toggle(x, y + 72, w, "Show other dimensions", () -> c.showOtherDimensions, v -> c.showOtherDimensions = v);
 
+        toggle(x, y + 96, w, "Give item on click", () -> c.giveOnClick, v -> c.giveOnClick = v);
+
         Button clear = Button.builder(Component.literal("Clear saved chests (this world)"), b -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) ChestStore.clear(mc);
-        }).bounds(x, y + 104, w, 20).build();
+        }).bounds(x, y + 128, w, 20).build();
         clear.active = Minecraft.getInstance().level != null;
         addRenderableWidget(clear);
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-                .bounds(x, y + 134, w, 20).build());
+                .bounds(x, y + 158, w, 20).build());
     }
 
     private void toggle(int x, int y, int w, String label, Supplier<Boolean> get, Consumer<Boolean> set) {

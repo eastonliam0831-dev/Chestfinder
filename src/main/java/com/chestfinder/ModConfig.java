@@ -12,6 +12,7 @@ public class ModConfig {
     public boolean recordBarrels = true;
     public boolean recordShulkers = true;
     public boolean showOtherDimensions = true;
+    public boolean giveOnClick = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static ModConfig instance;

@@ -4,6 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -94,11 +98,34 @@ public class ChestSearchScreen extends Screen {
         ChestRecord c = h.chest();
         String coords = c.x + " " + c.y + " " + c.z;
         mc.keyboardHandler.setClipboard(coords);
+        String where = " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] at " + coords;
+
         if (mc.player != null) {
-            mc.player.sendOverlayMessage(Component.literal("[Chest Finder] " + h.name() + " x" + h.count()
-                    + " in " + c.kind + (c.dbl ? " (double)" : "") + " at " + coords
-                    + " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] - coords copied"));
+            String msg;
+            if (ModConfig.get().giveOnClick) msg = giveItem(mc, h) + where;
+            else msg = h.name() + " x" + h.count() + " in " + c.kind + (c.dbl ? " (double)" : "") + where + " - coords copied";
+            mc.player.sendOverlayMessage(Component.literal("[Chest Finder] " + msg));
         }
         onClose();
+    }
+
+    /** Gives one stack (or the amount the chest holds, if smaller). Creative: direct; otherwise /give. */
+    private static String giveItem(Minecraft mc, ChestStore.Hit h) {
+        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(h.itemId()));
+        int amount = Math.max(1, Math.min(h.count(), new ItemStack(item).getMaxStackSize()));
+
+        if (mc.player.isCreative() && mc.gameMode != null) {
+            for (int i = 0; i < 36; i++) {
+                if (mc.player.getInventory().getItem(i).isEmpty()) {
+                    int menuSlot = i < 9 ? 36 + i : i; // hotbar slots are 36-44 in the inventory menu
+                    mc.gameMode.handleCreativeModeItemAdd(new ItemStack(item, amount), menuSlot);
+                    return "Gave " + amount + "x " + h.name();
+                }
+            }
+            return "Inventory full - could not give " + h.name();
+        }
+
+        mc.player.connection.sendCommand("give @s " + h.itemId() + " " + amount);
+        return "Ran /give for " + amount + "x " + h.name() + " (needs operator)";
     }
 }
