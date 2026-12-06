@@ -98,15 +98,21 @@ public class ChestSearchScreen extends Screen {
         ChestRecord c = h.chest();
         String coords = c.x + " " + c.y + " " + c.z;
         mc.keyboardHandler.setClipboard(coords);
-        String where = " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] at " + coords;
-
-        if (mc.player != null) {
-            String msg;
-            if (ModConfig.get().giveOnClick) msg = giveItem(mc, h) + where;
-            else msg = h.name() + " x" + h.count() + " in " + c.kind + (c.dbl ? " (double)" : "") + where + " - coords copied";
-            mc.player.sendOverlayMessage(Component.literal("[Chest Finder] " + msg));
-        }
         onClose();
+        if (mc.player == null) return;
+
+        String where = " [" + c.dim.substring(c.dim.indexOf(':') + 1) + "] at " + coords;
+        String msg;
+        switch (ModConfig.get().clickAction) {
+            case 0 -> {
+                String problem = ChestFinderClient.requestTake(mc, h);
+                msg = problem == null ? "Taking " + h.name() + " out of the chest..."
+                                      : problem + " -" + where + " (coords copied)";
+            }
+            case 1 -> msg = giveItem(mc, h) + where;
+            default -> msg = h.name() + " x" + h.count() + " in " + c.kind + (c.dbl ? " (double)" : "") + where + " - coords copied";
+        }
+        mc.player.sendOverlayMessage(Component.literal("[Chest Finder] " + msg));
     }
 
     /** Gives one stack (or the amount the chest holds, if smaller). Creative: direct; otherwise /give. */

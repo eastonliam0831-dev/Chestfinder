@@ -13,7 +13,13 @@ public class ModConfig {
     public boolean recordShulkers = true;
     public boolean recordOtherStorage = true; // hoppers, furnaces, dispensers, droppers, brewing stands, crafters...
     public boolean showOtherDimensions = true;
-    public boolean giveOnClick = true;
+
+    /** What clicking a search result does: 0 = take it out of the chest, 1 = give (creative/command), 2 = copy coords only. */
+    public int clickAction = 0;
+
+    /** true = automatically open and scan storage blocks near you; false = only ones you open yourself. */
+    public boolean autoScan = true;
+    public int scanRadius = 4; // 2-4 blocks
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static ModConfig instance;
